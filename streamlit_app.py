@@ -5,6 +5,7 @@
   3. 학습지로 익히기(전개 2)  4. 미션 해결하기(정리)
 """
 
+import base64
 import math
 from fractions import Fraction
 
@@ -69,13 +70,58 @@ def show_bar(num: int, den: int, color: str, label: str = "") -> None:
     st.markdown(bar_html(num, den, color, label), unsafe_allow_html=True)
 
 
-def show_pizza(value: Fraction, color: str, label: str) -> None:
-    deg = str(round(360 * float(value)))
+def pizza_svg(value: Fraction, pieces: int, color: str) -> str:
+    """피자를 pieces 조각으로 자른 그림(SVG). 주문한 조각은 진하게, 나머지는 흐리게 그린다.
+    그림이 나타날 때 조각들이 바깥으로 벌어지며 '쪼개지는' 모습이 보인다."""
+    cx = cy = 110
+    filled = int(value * pieces)
+    gap = 6 if pieces <= 12 else 3
+
+    def pt(angle, r):
+        rad = math.radians(angle)
+        return str(round(cx + r * math.cos(rad), 2)) + " " + str(round(cy + r * math.sin(rad), 2))
+
+    def wedge(a0, a1, r):
+        return "M" + str(cx) + " " + str(cy) + " L" + pt(a0, r) + " A" + str(r) + " " + str(r) + " 0 0 1 " + pt(a1, r) + " Z"
+
+    step = 360 / pieces
+    parts = []
+    for i in range(pieces):
+        a0 = -90 + step * i
+        a1 = a0 + step
+        mid = math.radians((a0 + a1) / 2)
+        dx, dy = round(gap * math.cos(mid), 2), round(gap * math.sin(mid), 2)
+        rp = max(2.5, min(11, 54 * math.sin(math.pi / pieces) * 0.5))
+        tops = '<circle cx="' + str(round(cx + 54 * math.cos(mid), 2)) + '" cy="' + str(round(cy + 54 * math.sin(mid), 2)) \
+            + '" r="' + str(round(rp, 2)) + '" fill="#B5362A" stroke="#7F1D1D" stroke-width="1"/>'
+        if pieces <= 8:
+            tops += '<circle cx="' + str(round(cx + 28 * math.cos(mid), 2)) + '" cy="' + str(round(cy + 28 * math.sin(mid), 2)) \
+                + '" r="' + str(round(rp * 0.6, 2)) + '" fill="#B5362A" stroke="#7F1D1D" stroke-width="1"/>'
+        if pieces <= 4:
+            for off, r in ((-step / 4, 64), (step / 4, 40)):
+                ang = mid + math.radians(off)
+                tops += '<circle cx="' + str(round(cx + r * math.cos(ang), 2)) + '" cy="' + str(round(cy + r * math.sin(ang), 2)) \
+                    + '" r="6" fill="#4D7C0F"/>'
+        ordered = i < filled
+        outline = '<path d="' + wedge(a0, a1, 92) + '" fill="none" stroke="' + color + '" stroke-width="4" stroke-linejoin="round"/>' if ordered else ""
+        parts.append(
+            '<g opacity="' + ("1" if ordered else "0.3") + '">'
+            '<animateTransform attributeName="transform" type="translate" from="0 0" to="' + str(dx) + " " + str(dy)
+            + '" begin="0.25s" dur="0.7s" fill="freeze"/>'
+            '<path d="' + wedge(a0, a1, 92) + '" fill="#C98A3D" stroke="#8A5A1F" stroke-width="1.5" stroke-linejoin="round"/>'
+            '<path d="' + wedge(a0, a1, 80) + '" fill="#F8CF5A"/>'
+            + tops + outline + "</g>"
+        )
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">' + "".join(parts) + "</svg>"
+
+
+def show_pizza(value: Fraction, color: str, label: str, pieces: int = 0, size: int = 170) -> None:
+    pieces = pieces or value.denominator
+    data = base64.b64encode(pizza_svg(value, pieces, color).encode()).decode()
     st.markdown(
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">'
-        '<div style="width:130px;height:130px;border-radius:50%;border:4px solid rgba(90,90,90,.9);'
-        "background:conic-gradient(" + color + " 0 " + deg + "deg, #FFF3D6 " + deg + 'deg 360deg);"></div>'
-        '<div style="font-weight:600;">' + label + "</div></div>",
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">'
+        '<img alt="' + label + '" src="data:image/svg+xml;base64,' + data + '" width="' + str(size) + '" height="' + str(size) + '">'
+        '<div style="font-weight:600;text-align:center;">' + label + "</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -398,7 +444,13 @@ else:
             "피자를 모두 몇 조각으로 나눌까요?", 2, f1.denominator * f2.denominator,
             max(f1.denominator, f2.denominator), key="cut" + str(idx),
         )
-        if pieces % f1.denominator == 0 and pieces % f2.denominator == 0:
+        fits = pieces % f1.denominator == 0 and pieces % f2.denominator == 0
+        k1, k2 = st.columns(2)
+        with k1:
+            show_pizza(f1, RED, name1 + (" · " + str(pieces) + "조각" if fits else ""), pieces if fits else 0, 150)
+        with k2:
+            show_pizza(f2, BLUE, name2 + (" · " + str(pieces) + "조각" if fits else ""), pieces if fits else 0, 150)
+        if fits:
             show_bar(f1.numerator * pieces // f1.denominator, pieces, RED, name1)
             show_bar(f2.numerator * pieces // f2.denominator, pieces, BLUE, name2)
             st.caption("두 막대의 조각 크기가 같아졌어요. 이제 조각 수를 세어 주문서를 써 보세요.")
