@@ -1,8 +1,6 @@
 """율이네 피자 가게 · 분수 탐험 — 초등학교 5학년 '분수의 덧셈과 뺄셈' 수업용 Streamlit 앱.
 
-수업 흐름 그대로 4단계로 진행한다.
-  1. 미션 만나기(도입)  2. 막대로 탐험하기(전개 1)
-  3. 학습지로 익히기(전개 2)  4. 미션 해결하기(정리)
+4단계로 진행한다: 미션 만나기 → 막대로 탐험하기 → 학습지로 익히기 → 미션 해결하기
 """
 
 import base64
@@ -15,12 +13,7 @@ st.set_page_config(page_title="율이네 피자 가게 · 분수 탐험", page_i
 
 RED, BLUE = "#C2410C", "#2F6FEB"
 
-STEPS = [
-    ("미션 만나기", "도입 · 5분"),
-    ("막대로 탐험하기", "전개 1 · 12분"),
-    ("학습지로 익히기", "전개 2 · 15분"),
-    ("미션 해결하기", "정리 · 8분"),
-]
+STEPS = ["미션 만나기", "막대로 탐험하기", "학습지로 익히기", "미션 해결하기"]
 
 # 손님: (이모지, 이름)
 BEAR, RABBIT, CAT, SQUIRREL, PENGUIN = ("🐻", "몽실이"), ("🐰", "콩콩이"), ("🐱", "나비"), ("🐿️", "도토"), ("🐧", "뽀득이")
@@ -201,23 +194,22 @@ ss.setdefault("guess", None)
 ss.setdefault("accepted", set())
 
 # ───────────────────────── 머리말과 단계 이동 ─────────────────────────
-top_l, top_r = st.columns([4, 1])
-top_l.title("🍕 율이네 피자 가게")
-top_l.caption("5학년 수학 · 분수의 덧셈과 뺄셈 — 나는 피자 가게의 꼬마 요리사! 손님의 주문을 해결해요.")
-top_r.metric("모은 별", "⭐ " + str(len(ss["stars"])))
+st.title("🍕 율이네 피자 가게")
+st.caption("나는 피자 가게의 꼬마 요리사! 손님의 주문을 해결해요.")
 
-nav = st.columns(4)
-for i, (name, sub) in enumerate(STEPS):
-    clicked = nav[i].button(
-        str(i + 1) + ". " + name,
-        key="nav" + str(i),
-        type="primary" if ss["step"] == i + 1 else "secondary",
-        use_container_width=True,
-    )
-    nav[i].caption(sub)
-    if clicked and ss["step"] != i + 1:
-        go(i + 1)
-st.divider()
+with st.sidebar:
+    st.header("🍕 오늘의 순서")
+    for i, name in enumerate(STEPS):
+        clicked = st.button(
+            str(i + 1) + ". " + name,
+            key="nav" + str(i),
+            type="primary" if ss["step"] == i + 1 else "secondary",
+            use_container_width=True,
+        )
+        if clicked and ss["step"] != i + 1:
+            go(i + 1)
+    st.divider()
+    st.metric("모은 별", "⭐ " + str(len(ss["stars"])))
 
 step = ss["step"]
 
@@ -382,14 +374,6 @@ elif step == 3:
             st.warning("다시 풀어 볼 문제 : " + ", ".join(again) + " — 고친 뒤 다시 채점할 수 있어요.")
         else:
             st.balloons()
-
-    with st.expander("정답 보기 (선생님용)"):
-        st.latex(r"\text{활동 1 : }" + tex(9, 12) + r",\;" + tex(8, 12))
-        st.latex(
-            r"\text{활동 2 : }"
-            + r",\;".join(ftex(a + b if op == "+" else a - b) for _, a, op, b in WS_CALC)
-        )
-        st.latex(r"\text{활동 3 : }" + ftex(Fraction(2, 3) - Fraction(1, 4)) + r"\text{ L}")
 
     if st.button("다음 단계 · 미션 해결하기 →", type="primary"):
         go(4)
