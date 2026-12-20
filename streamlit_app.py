@@ -258,7 +258,8 @@ elif step == 2:
     show_bar(n1, d1, RED, "첫 번째 분수 : " + str(d1) + "칸 중 " + str(n1) + "칸")
     show_bar(n2, d2, BLUE, "두 번째 분수 : " + str(d2) + "칸 중 " + str(n2) + "칸")
 
-    pieces = st.slider("막대 하나를 모두 몇 칸으로 나눠 볼까요?", 2, d1 * d2, max(d1, d2))
+    most = d1 * d2 * 2 if d1 * d2 <= 20 else d1 * d2
+    pieces = st.slider("막대 하나를 모두 몇 칸으로 나눠 볼까요?", 2, most, max(d1, d2))
     ok1, ok2 = pieces % d1 == 0, pieces % d2 == 0
     for ok, n, d, color, order in ((ok1, n1, d1, RED, "첫 번째"), (ok2, n2, d2, BLUE, "두 번째")):
         if ok:
