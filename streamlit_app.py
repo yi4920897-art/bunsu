@@ -1,309 +1,393 @@
-"""분수 막대 탐험대 — 초등학교 5학년 '분수의 덧셈과 뺄셈' 수업용 Streamlit 앱."""
+"""율이네 피자 가게 · 분수 탐험 — 초등학교 5학년 '분수의 덧셈과 뺄셈' 수업용 Streamlit 앱.
+
+수업 흐름 그대로 4단계로 진행한다.
+  1. 미션 만나기(도입)  2. 막대로 탐험하기(전개 1)
+  3. 학습지로 익히기(전개 2)  4. 미션 해결하기(정리)
+"""
 
 import math
-import random
 from fractions import Fraction
 
 import streamlit as st
 
-st.set_page_config(page_title="분수 막대 탐험대", page_icon="🍫", layout="centered")
+st.set_page_config(page_title="율이네 피자 가게 · 분수 탐험", page_icon="🍕", layout="centered")
 
-BLUE = "#4C9AFF"
-PINK = "#FF7EB6"
-GREEN = "#36C5A0"
+RED, BLUE = "#C2410C", "#2F6FEB"
+
+STEPS = [
+    ("미션 만나기", "도입 · 5분"),
+    ("막대로 탐험하기", "전개 1 · 12분"),
+    ("학습지로 익히기", "전개 2 · 15분"),
+    ("미션 해결하기", "정리 · 8분"),
+]
+
+# (이야기, 첫 번째 분수, 두 번째 분수, 연산, 첫 번째 이름, 두 번째 이름)
+MISSIONS = [
+    ("민지는 피자 한 판의 $\\frac{1}{2}$, 준호는 같은 크기 피자 한 판의 $\\frac{1}{3}$을 주문했어요. "
+     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 2), Fraction(1, 3), "+", "민지", "준호"),
+    ("서연이는 피자 한 판의 $\\frac{1}{4}$, 도윤이는 $\\frac{2}{3}$를 주문했어요. "
+     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 4), Fraction(2, 3), "+", "서연", "도윤"),
+    ("진열대에 피자가 한 판의 $\\frac{3}{4}$만큼 있었어요. 손님이 한 판의 $\\frac{1}{6}$만큼을 사 갔어요. "
+     "남은 피자는 한 판의 얼마일까요?", Fraction(3, 4), Fraction(1, 6), "-", "처음 피자", "팔린 피자"),
+    ("하은이는 피자 한 판의 $\\frac{2}{5}$, 지우는 $\\frac{1}{2}$을 주문했어요. "
+     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(2, 5), Fraction(1, 2), "+", "하은", "지우"),
+    ("치즈 피자가 한 판의 $\\frac{5}{6}$만큼 있었어요. 그중 한 판의 $\\frac{1}{4}$만큼을 배달했어요. "
+     "남은 피자는 한 판의 얼마일까요?", Fraction(5, 6), Fraction(1, 4), "-", "처음 피자", "배달한 피자"),
+]
+
+# 학습지 문항: (id, 첫 번째 분수, 연산, 두 번째 분수)
+WS_CALC = [
+    ("c1", Fraction(1, 2), "+", Fraction(1, 3)),
+    ("c2", Fraction(3, 4), "-", Fraction(1, 6)),
+    ("c3", Fraction(2, 5), "+", Fraction(1, 4)),
+    ("c4", Fraction(5, 6), "-", Fraction(3, 8)),
+]
+WS_CONVERT = [("t1", Fraction(3, 4), 12), ("t2", Fraction(2, 3), 12)]
+CIRCLED = ["①", "②", "③", "④"]
 
 
 # ───────────────────────── 도우미 함수 ─────────────────────────
 def bar_html(num: int, den: int, color: str, label: str = "") -> str:
-    """분자 num, 분모 den 인 분수를 막대(초콜릿) 그림으로 그린다. 1보다 크면 막대를 여러 개 그린다."""
-    wholes = max(1, math.ceil(num / den))
-    rows = []
-    left = num
-    for _ in range(wholes):
-        filled = min(left, den)
-        left -= filled
-        cells = "".join(
-            '<div style="flex:1;height:42px;border:1px solid rgba(120,120,120,.75);'
-            "background:" + (color if i < filled else "rgba(128,128,128,.10)") + ';"></div>'
-            for i in range(den)
-        )
-        rows.append(
-            '<div style="display:flex;border:2px solid rgba(120,120,120,.9);'
-            'border-radius:6px;overflow:hidden;margin-bottom:6px;">' + cells + "</div>"
-        )
-    head = (
-        '<div style="font-weight:600;margin:6px 0 4px 0;">' + label + "</div>" if label else ""
+    cells = "".join(
+        '<div style="flex:1;height:42px;border:1px solid rgba(120,120,120,.75);'
+        "background:" + (color if i < num else "rgba(128,128,128,.10)") + ';"></div>'
+        for i in range(den)
     )
-    return '<div style="margin-bottom:10px;">' + head + "".join(rows) + "</div>"
+    head = '<div style="font-weight:600;margin:6px 0 4px 0;">' + label + "</div>" if label else ""
+    return (
+        '<div style="margin-bottom:10px;">' + head
+        + '<div style="display:flex;border:2px solid rgba(120,120,120,.9);border-radius:6px;overflow:hidden;">'
+        + cells + "</div></div>"
+    )
 
 
 def show_bar(num: int, den: int, color: str, label: str = "") -> None:
     st.markdown(bar_html(num, den, color, label), unsafe_allow_html=True)
 
 
-def tex(num: int, den: int) -> str:
-    """분수를 그대로(약분하지 않고) LaTeX 로."""
+def show_pizza(value: Fraction, color: str, label: str) -> None:
+    deg = str(round(360 * float(value)))
+    st.markdown(
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;">'
+        '<div style="width:130px;height:130px;border-radius:50%;border:4px solid rgba(90,90,90,.9);'
+        "background:conic-gradient(" + color + " 0 " + deg + "deg, #FFF3D6 " + deg + 'deg 360deg);"></div>'
+        '<div style="font-weight:600;">' + label + "</div></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def tex(num, den) -> str:
     return r"\dfrac{" + str(num) + "}{" + str(den) + "}"
 
 
-def mixed_tex(value: Fraction) -> str:
-    """기약분수·대분수 꼴의 LaTeX."""
-    whole, rest = divmod(value.numerator, value.denominator)
-    if rest == 0:
-        return str(whole)
-    if whole == 0:
-        return tex(rest, value.denominator)
-    return str(whole) + tex(rest, value.denominator)
+def ftex(value: Fraction) -> str:
+    return tex(value.numerator, value.denominator)
 
 
-def mixed_parts_tex(whole: int, num: int, den: int) -> str:
-    return (str(whole) if whole else "") + tex(num, den)
+def box(value) -> str:
+    """식 안의 빈칸: 입력한 값이 있으면 그 값을, 없으면 네모를 보여 준다."""
+    return r"\square" if value is None else str(int(value))
 
 
-# ───────────────────────── 머리말 ─────────────────────────
-st.title("🍫 분수 막대 탐험대")
-st.caption("초등학교 5학년 수학 · 분수의 덧셈과 뺄셈 — 분모가 다른 분수는 어떻게 더하고 뺄까요?")
+def num_box(label: str, key: str, saved: dict):
+    return st.number_input(
+        label, min_value=0, max_value=999, step=1, value=saved.get(key), key=key, placeholder="?"
+    )
 
-with st.sidebar:
-    st.header("🧭 탐험할 분수 고르기")
-    st.write("탐험 1·2에서 쓸 두 분수를 정해요.")
-    st.subheader("첫 번째 분수")
-    d1 = st.slider("분모 ①", 2, 10, 2)
-    n1 = st.slider("분자 ①", 1, d1 - 1, 1) if d1 > 2 else 1
-    st.subheader("두 번째 분수")
-    d2 = st.slider("분모 ②", 2, 10, 3)
-    n2 = st.slider("분자 ②", 1, d2 - 1, 1) if d2 > 2 else 1
-    st.divider()
-    st.latex(tex(n1, d1) + r"\quad\text{와}\quad" + tex(n2, d2))
 
-f1, f2 = Fraction(n1, d1), Fraction(n2, d2)
-lcm = math.lcm(d1, d2)
+def same(num, den, target: Fraction) -> bool:
+    return num is not None and den not in (None, 0) and Fraction(int(num), int(den)) == target
 
-tab1, tab2, tab3 = st.tabs(["🔍 탐험 1 · 칸 맞추기", "➕➖ 탐험 2 · 더하고 빼기", "🎯 탐험 3 · 도전 문제"])
 
-# ───────────────────────── 탐험 1: 통분 발견하기 ─────────────────────────
-with tab1:
+def go(step: int) -> None:
+    st.session_state["step"] = step
+    st.rerun()
+
+
+# ───────────────────────── 상태 ─────────────────────────
+ss = st.session_state
+ss.setdefault("step", 1)
+ss.setdefault("stars", set())
+ss.setdefault("mission", 0)
+ss.setdefault("ws_saved", {})
+ss.setdefault("ws_marks", None)
+ss.setdefault("guess", None)
+
+# ───────────────────────── 머리말과 단계 이동 ─────────────────────────
+top_l, top_r = st.columns([4, 1])
+top_l.title("🍕 율이네 피자 가게")
+top_l.caption("5학년 수학 · 분수의 덧셈과 뺄셈 — 분모가 다른 분수는 어떻게 더하고 뺄까요?")
+top_r.metric("모은 별", "⭐ " + str(len(ss["stars"])))
+
+nav = st.columns(4)
+for i, (name, sub) in enumerate(STEPS):
+    clicked = nav[i].button(
+        str(i + 1) + ". " + name,
+        key="nav" + str(i),
+        type="primary" if ss["step"] == i + 1 else "secondary",
+        use_container_width=True,
+    )
+    nav[i].caption(sub)
+    if clicked and ss["step"] != i + 1:
+        go(i + 1)
+st.divider()
+
+step = ss["step"]
+
+# ───────────────────────── 1단계 · 미션 만나기 ─────────────────────────
+if step == 1:
+    story, f1, f2, _, n1, n2 = MISSIONS[0]
+    st.subheader("오늘의 미션")
+    st.markdown(story)
+    c1, c2, c3 = st.columns([2, 1, 2])
+    with c1:
+        show_pizza(f1, RED, n1 + "의 피자")
+    c2.markdown("<div style='text-align:center;font-size:48px;padding-top:36px;'>+</div>", unsafe_allow_html=True)
+    with c3:
+        show_pizza(f2, BLUE, n2 + "의 피자")
+
+    st.markdown("#### 먼저 예상해 보기")
+    options = ["2/5쯤일 것 같아요", "5/6쯤일 것 같아요", "아직 잘 모르겠어요"]
+    guess = st.radio(
+        "두 사람이 주문한 피자는 모두 얼마일까요?",
+        options,
+        index=options.index(ss["guess"]) if ss["guess"] in options else None,
+    )
+    if guess:
+        ss["guess"] = guess
+        st.info(
+            "좋아요! 예상이 맞는지는 탐험을 마친 뒤에 확인해요. "
+            "두 피자는 조각의 크기가 달라서 바로 더하기가 어려워요. 어떻게 하면 좋을까요?"
+        )
+    if st.button("다음 단계 · 막대로 탐험하기 →", type="primary"):
+        go(2)
+
+# ───────────────────────── 2단계 · 막대로 탐험하기 ─────────────────────────
+elif step == 2:
     st.subheader("두 막대의 칸 크기를 똑같이 만들 수 있을까?")
-    st.write(
-        "두 분수는 한 칸의 크기가 달라서 바로 더하거나 뺄 수 없어요. "
-        "막대를 **더 잘게 똑같이 나누어서** 두 막대의 칸 크기를 같게 만들어 보세요."
-    )
-    show_bar(n1, d1, BLUE, "첫 번째 분수 : " + str(d1) + "칸 중 " + str(n1) + "칸")
-    show_bar(n2, d2, PINK, "두 번째 분수 : " + str(d2) + "칸 중 " + str(n2) + "칸")
+    st.write("막대를 **더 잘게 똑같이 나누어서** 두 막대의 칸 크기를 같게 만들어 보세요.")
 
-    st.divider()
-    pieces = st.slider(
-        "막대 하나를 모두 몇 칸으로 나눠 볼까요?", 2, d1 * d2, max(d1, d2), key="pieces"
-    )
+    with st.expander("다른 분수로 바꿔서 탐험하기"):
+        e1, e2 = st.columns(2)
+        d1 = e1.slider("첫 번째 분수의 분모", 2, 10, 2)
+        n1 = e1.slider("첫 번째 분수의 분자", 1, d1 - 1, 1) if d1 > 2 else 1
+        d2 = e2.slider("두 번째 분수의 분모", 2, 10, 3)
+        n2 = e2.slider("두 번째 분수의 분자", 1, d2 - 1, 1) if d2 > 2 else 1
+    lcm = math.lcm(d1, d2)
+
+    show_bar(n1, d1, RED, "첫 번째 분수 : " + str(d1) + "칸 중 " + str(n1) + "칸")
+    show_bar(n2, d2, BLUE, "두 번째 분수 : " + str(d2) + "칸 중 " + str(n2) + "칸")
+
+    pieces = st.slider("막대 하나를 모두 몇 칸으로 나눠 볼까요?", 2, d1 * d2, max(d1, d2))
     ok1, ok2 = pieces % d1 == 0, pieces % d2 == 0
-
-    if ok1:
-        k1 = pieces // d1
-        show_bar(n1 * k1, pieces, BLUE, "첫 번째 분수를 " + str(pieces) + "칸으로 나누면")
-        st.latex(
-            tex(n1, d1) + "=" + r"\dfrac{" + str(n1) + r"\times" + str(k1) + "}{"
-            + str(d1) + r"\times" + str(k1) + "}=" + tex(n1 * k1, pieces)
-        )
-    else:
-        st.warning(
-            "첫 번째 막대(" + str(d1) + "칸)는 " + str(pieces) + "칸으로 딱 맞게 나눌 수 없어요. "
-            + str(pieces) + "은(는) " + str(d1) + "의 배수가 아니에요."
-        )
-    if ok2:
-        k2 = pieces // d2
-        show_bar(n2 * k2, pieces, PINK, "두 번째 분수를 " + str(pieces) + "칸으로 나누면")
-        st.latex(
-            tex(n2, d2) + "=" + r"\dfrac{" + str(n2) + r"\times" + str(k2) + "}{"
-            + str(d2) + r"\times" + str(k2) + "}=" + tex(n2 * k2, pieces)
-        )
-    else:
-        st.warning(
-            "두 번째 막대(" + str(d2) + "칸)는 " + str(pieces) + "칸으로 딱 맞게 나눌 수 없어요. "
-            + str(pieces) + "은(는) " + str(d2) + "의 배수가 아니에요."
-        )
-
+    for ok, n, d, color, order in ((ok1, n1, d1, RED, "첫 번째"), (ok2, n2, d2, BLUE, "두 번째")):
+        if ok:
+            k = pieces // d
+            show_bar(n * k, pieces, color, order + " 분수를 " + str(pieces) + "칸으로 나누면")
+            st.latex(
+                tex(n, d) + "=" + r"\dfrac{" + str(n) + r"\times" + str(k) + "}{"
+                + str(d) + r"\times" + str(k) + "}=" + tex(n * k, pieces)
+            )
+        else:
+            st.warning(
+                order + " 막대(" + str(d) + "칸)는 " + str(pieces) + "칸으로 딱 맞게 나눌 수 없어요. "
+                + str(pieces) + "은(는) " + str(d) + "의 배수가 아니에요."
+            )
     if ok1 and ok2:
         st.success(
-            "🎉 성공! 두 막대 모두 " + str(pieces) + "칸으로 나눌 수 있어요. "
-            + str(pieces) + "은(는) " + str(d1) + "과(와) " + str(d2) + "의 **공배수**예요. "
-            "이렇게 분모를 같게 만드는 것을 **통분**이라고 해요."
+            "성공! 두 막대 모두 " + str(pieces) + "칸으로 나눌 수 있어요. "
+            + str(pieces) + "은(는) " + str(d1) + "과(와) " + str(d2) + "의 **공배수**예요."
         )
-        if pieces == lcm:
-            st.info("💡 " + str(pieces) + "은(는) 가장 작은 공통분모, 즉 **최소공배수**예요!")
-        else:
-            st.info("💡 더 적은 칸으로도 맞출 수 있어요. 가장 작은 공통분모를 찾아볼까요?")
+        if pieces != lcm:
+            st.info("더 적은 칸으로도 맞출 수 있어요. 가장 작은 칸 수를 찾아볼까요?")
 
-    with st.expander("🤔 생각해 보기"):
-        st.write(
-            "- 두 막대를 모두 나눌 수 있는 칸 수에는 어떤 규칙이 있나요?\n"
-            "- 두 분모를 곱한 수(" + str(d1) + " × " + str(d2) + " = " + str(d1 * d2)
-            + ")로는 항상 나눌 수 있을까요?\n"
-            "- 칸 수가 달라져도 색칠한 부분의 크기는 그대로인가요?"
-        )
-
-# ───────────────────────── 탐험 2: 덧셈·뺄셈 과정 보기 ─────────────────────────
-with tab2:
-    st.subheader("통분한 다음 분자끼리 더하고 빼요")
-    op = st.radio("어떤 계산을 해 볼까요?", ["덧셈 ( + )", "뺄셈 ( − )"], horizontal=True)
-    is_add = op.startswith("덧셈")
-
-    a_n, a_d, b_n, b_d = n1, d1, n2, d2
-    if not is_add and f1 < f2:
-        a_n, a_d, b_n, b_d = n2, d2, n1, d1
-        st.caption("큰 수에서 작은 수를 빼도록 두 분수의 순서를 바꿨어요.")
-    sign = "+" if is_add else "-"
-
-    how = st.radio(
-        "공통분모는 어떻게 정할까요?",
-        ["두 분모의 최소공배수", "두 분모의 곱"],
-        horizontal=True,
-    )
-    common = math.lcm(a_d, b_d) if how.startswith("두 분모의 최소") else a_d * b_d
-    ka, kb = common // a_d, common // b_d
-    ta, tb = a_n * ka, b_n * kb
-    raw = ta + tb if is_add else ta - tb
-    result = Fraction(raw, common)
-
-    st.latex(tex(a_n, a_d) + sign + tex(b_n, b_d) + "= \\;?")
-
-    st.markdown("#### 1단계 · 통분하기")
-    st.write("공통분모는 **" + str(common) + "**(으)로 정해요.")
-    show_bar(ta, common, BLUE)
-    show_bar(tb, common, PINK)
-    st.latex(
-        tex(a_n, a_d) + "=" + tex(ta, common) + r",\qquad " + tex(b_n, b_d) + "=" + tex(tb, common)
-    )
-
-    if st.checkbox("2단계 보기 · 분자끼리 계산하기"):
-        st.write("분모는 그대로 두고 **분자끼리** " + ("더해요." if is_add else "빼요."))
+    st.markdown("#### 학습지에 적기 · 알게 된 것")
+    with st.form("explore_form"):
         st.latex(
-            tex(ta, common) + sign + tex(tb, common) + "="
-            + r"\dfrac{" + str(ta) + sign + str(tb) + "}{" + str(common) + "}="
-            + tex(raw, common)
+            tex(n1, d1) + "=" + tex(r"\square", lcm) + r",\qquad " + tex(n2, d2) + "=" + tex(r"\square", lcm)
         )
-        if raw > 0:
-            show_bar(raw, common, GREEN, "계산 결과")
-        else:
-            st.write("두 분수의 크기가 같아서 남는 것이 없어요. 답은 0이에요.")
-
-        if st.checkbox("3단계 보기 · 답을 간단하게 나타내기"):
-            if raw == 0:
-                st.success("답 : 0")
+        a, b = st.columns(2)
+        x1 = a.number_input("첫 번째 빈칸", min_value=0, max_value=999, step=1, value=None, placeholder="?")
+        x2 = b.number_input("두 번째 빈칸", min_value=0, max_value=999, step=1, value=None, placeholder="?")
+        word = st.text_input("분모를 같게 만드는 것을 무엇이라고 할까요?", placeholder="두 글자")
+        if st.form_submit_button("확인하기"):
+            right = same(x1, lcm, Fraction(n1, d1)) and same(x2, lcm, Fraction(n2, d2))
+            if right and word.strip() == "통분":
+                ss["stars"].add("explore")
+                ss["explore_msg"] = ("success", "정답이에요! 분모를 같게 만드는 것을 통분이라고 해요. 별 1개를 얻었어요.")
+            elif right:
+                ss["explore_msg"] = ("warning", "빈칸의 수는 맞았어요. 분모를 같게 만드는 것의 이름을 다시 떠올려 보세요.")
             else:
-                notes = []
-                if result.denominator != common:
-                    g = common // result.denominator
-                    notes.append("분모와 분자를 " + str(g) + "(으)로 나누어 **약분**해요.")
-                if result > 1 and result.denominator != 1:
-                    notes.append("가분수는 **대분수**로 바꿔요.")
-                if not notes:
-                    notes.append("더 약분할 수 없고 진분수이므로 그대로 답이에요.")
-                for note in notes:
-                    st.write("- " + note)
-                st.latex(
-                    tex(a_n, a_d) + sign + tex(b_n, b_d) + "=" + tex(raw, common)
-                    + ("=" + mixed_tex(result) if mixed_tex(result) != tex(raw, common) else "")
-                )
-                st.success("답을 구했어요! 공통분모를 다르게 정해도 답이 같은지 확인해 보세요.")
+                ss["explore_msg"] = ("error", "다시 살펴볼까요? 위에서 막대를 " + str(lcm) + "칸으로 나누고 색칠한 칸을 세어 보세요.")
+            st.rerun()
+    msg = ss.get("explore_msg")
+    if msg:
+        getattr(st, msg[0])(msg[1])
 
-# ───────────────────────── 탐험 3: 도전 문제 ─────────────────────────
-LEVELS = {
-    "1단계 · 진분수의 덧셈": "add",
-    "2단계 · 진분수의 뺄셈": "sub",
-    "3단계 · 대분수의 덧셈과 뺄셈": "mixed",
-}
+    if st.button("다음 단계 · 학습지로 익히기 →", type="primary"):
+        go(3)
 
+# ───────────────────────── 3단계 · 학습지로 익히기 ─────────────────────────
+elif step == 3:
+    st.subheader("분모가 다른 분수의 덧셈과 뺄셈")
+    saved = ss["ws_saved"]
+    with st.form("worksheet"):
+        st.text_input("이름", value=saved.get("ws_name", ""), key="ws_name")
 
-def new_problem(kind: str) -> dict:
-    while True:
-        da, db = random.sample(range(2, 10), 2)
-        na, nb = random.randint(1, da - 1), random.randint(1, db - 1)
-        if math.gcd(na, da) != 1 or math.gcd(nb, db) != 1:
-            continue
-        wa = wb = 0
-        op_sign = "+"
-        if kind == "sub":
-            op_sign = "-"
-        elif kind == "mixed":
-            wa, wb = random.randint(1, 3), random.randint(1, 3)
-            op_sign = random.choice(["+", "-"])
-        va, vb = wa + Fraction(na, da), wb + Fraction(nb, db)
-        if op_sign == "-" and va <= vb:
-            continue
-        answer = va + vb if op_sign == "+" else va - vb
-        return {
-            "a": (wa, na, da), "b": (wb, nb, db), "sign": op_sign,
-            "answer": answer, "done": False, "id": random.random(),
-        }
+        st.markdown("#### 활동 1 · 통분하기")
+        cols = st.columns(2)
+        for i, (qid, value, den) in enumerate(WS_CONVERT):
+            with cols[i]:
+                st.latex(CIRCLED[i] + r"\;\;" + ftex(value) + "=" + tex(r"\square", den))
+                num_box(CIRCLED[i] + " 빈칸에 알맞은 수", "ws_" + qid, saved)
 
+        st.markdown("#### 활동 2 · 통분하여 계산하기")
+        st.caption("답은 분자와 분모를 나누어 써요.")
+        for row in (WS_CALC[:2], WS_CALC[2:]):
+            cols = st.columns(2)
+            for col, (qid, a, op, b) in zip(cols, row):
+                i = [q[0] for q in WS_CALC].index(qid)
+                with col:
+                    st.latex(CIRCLED[i] + r"\;\;" + ftex(a) + op + ftex(b) + "=")
+                    na, nb = st.columns(2)
+                    with na:
+                        num_box(CIRCLED[i] + " 분자", "ws_" + qid + "_n", saved)
+                    with nb:
+                        num_box(CIRCLED[i] + " 분모", "ws_" + qid + "_d", saved)
 
-with tab3:
-    st.subheader("배운 것을 문제로 확인해요")
-    level = st.selectbox("단계를 골라요", list(LEVELS))
-    kind = LEVELS[level]
+        st.markdown("#### 활동 3 · 생활 속 문제")
+        st.markdown(
+            "물병에 주스가 $\\frac{2}{3}$ L 있었습니다. 그중 $\\frac{1}{4}$ L를 마셨다면 남은 주스는 몇 L일까요?"
+        )
+        st.text_area("풀이 과정", value=saved.get("ws_story_work", ""), key="ws_story_work")
+        sa, sb = st.columns(2)
+        with sa:
+            num_box("답의 분자", "ws_story_n", saved)
+        with sb:
+            num_box("답의 분모", "ws_story_d", saved)
 
-    st.session_state.setdefault("score", 0)
-    st.session_state.setdefault("tried", 0)
-    if st.session_state.get("kind") != kind or "problem" not in st.session_state:
-        st.session_state["kind"] = kind
-        st.session_state["problem"] = new_problem(kind)
-        st.session_state["feedback"] = None
+        if st.form_submit_button("채점하기", type="primary"):
+            for key in list(ss.keys()):
+                if str(key).startswith("ws_") and key not in ("ws_saved", "ws_marks"):
+                    saved[key] = ss[key]
+            marks = {}
+            for qid, value, den in WS_CONVERT:
+                marks[qid] = same(saved.get("ws_" + qid), den, value)
+            for qid, a, op, b in WS_CALC:
+                target = a + b if op == "+" else a - b
+                marks[qid] = same(saved.get("ws_" + qid + "_n"), saved.get("ws_" + qid + "_d"), target)
+            marks["story"] = same(saved.get("ws_story_n"), saved.get("ws_story_d"), Fraction(2, 3) - Fraction(1, 4))
+            ss["ws_marks"] = marks
+            for qid, good in marks.items():
+                if good:
+                    ss["stars"].add("ws_" + qid)
+            st.rerun()
 
-    p = st.session_state["problem"]
-    (wa, na, da), (wb, nb, db) = p["a"], p["b"]
-    st.latex(
-        r"\Large " + mixed_parts_tex(wa, na, da) + p["sign"] + mixed_parts_tex(wb, nb, db) + "= \\;?"
-    )
-
-    with st.form("answer_" + str(p["id"])):
-        st.write("답을 써요. 자연수 부분이 없으면 0으로 두세요.")
-        c1, c2, c3 = st.columns(3)
-        ans_w = c1.number_input("자연수", min_value=0, max_value=20, value=0, step=1)
-        ans_n = c2.number_input("분자", min_value=0, max_value=200, value=0, step=1)
-        ans_d = c3.number_input("분모", min_value=1, max_value=200, value=1, step=1)
-        submitted = st.form_submit_button("✅ 확인하기", disabled=p["done"])
-
-    if submitted:
-        mine = ans_w + Fraction(int(ans_n), int(ans_d))
-        st.session_state["tried"] += 1
-        if mine == p["answer"]:
-            st.session_state["score"] += 1
-            p["done"] = True
-            tidy = math.gcd(int(ans_n), int(ans_d)) == 1 and ans_n < ans_d
-            if tidy:
-                st.session_state["feedback"] = ("success", "🎉 정답이에요! 아주 잘했어요.")
-            else:
-                st.session_state["feedback"] = (
-                    "success",
-                    "🎉 크기는 맞았어요! 약분하거나 대분수로 바꾸면 더 간단한 답이 돼요.",
-                )
+    marks = ss["ws_marks"]
+    if marks:
+        names = {"t1": "활동 1 ①", "t2": "활동 1 ②", "c1": "활동 2 ①", "c2": "활동 2 ②",
+                 "c3": "활동 2 ③", "c4": "활동 2 ④", "story": "활동 3"}
+        good = [names[q] for q, v in marks.items() if v]
+        again = [names[q] for q, v in marks.items() if not v]
+        st.success("맞은 문제 " + str(len(good)) + " / " + str(len(marks)) + (" : " + ", ".join(good) if good else ""))
+        if again:
+            st.warning("다시 풀어 볼 문제 : " + ", ".join(again) + " — 고친 뒤 다시 채점할 수 있어요.")
         else:
-            st.session_state["feedback"] = (
-                "error", "아쉬워요. 통분을 바르게 했는지 다시 살펴볼까요? 힌트를 열어 보세요."
+            st.balloons()
+
+    with st.expander("정답 보기 (선생님용)"):
+        st.latex(r"\text{활동 1 : }" + tex(9, 12) + r",\;" + tex(8, 12))
+        st.latex(
+            r"\text{활동 2 : }"
+            + r",\;".join(ftex(a + b if op == "+" else a - b) for _, a, op, b in WS_CALC)
+        )
+        st.latex(r"\text{활동 3 : }" + ftex(Fraction(2, 3) - Fraction(1, 4)) + r"\text{ L}")
+
+    if st.button("다음 단계 · 미션 해결하기 →", type="primary"):
+        go(4)
+
+# ───────────────────────── 4단계 · 미션 해결하기 ─────────────────────────
+else:
+    idx = ss["mission"]
+    total = len(MISSIONS)
+
+    if idx >= total:
+        st.subheader("모든 주문을 완성했어요!")
+        st.balloons()
+        st.success("피자 가게 미션 " + str(total) + "개를 모두 해결했어요. 모은 별은 " + str(len(ss["stars"])) + "개예요.")
+        if ss["guess"]:
+            st.info("처음 예상은 「" + ss["guess"] + "」였어요. 첫 미션의 답은 5/6이었지요. 예상과 같았나요?")
+        st.text_area("오늘 알게 된 것을 한 문장으로 써 보세요.", key="reflection")
+        if st.button("미션 처음부터 다시 하기"):
+            ss["mission"] = 0
+            st.rerun()
+    else:
+        story, f1, f2, op, name1, name2 = MISSIONS[idx]
+        answer = f1 + f2 if op == "+" else f1 - f2
+        lcm = math.lcm(f1.denominator, f2.denominator)
+        done = ("m" + str(idx)) in ss["stars"]
+
+        st.progress(idx / total, text="미션 " + str(idx + 1) + " / " + str(total))
+        st.markdown(story)
+        c1, c2, c3 = st.columns([2, 1, 2])
+        with c1:
+            show_pizza(f1, RED, name1)
+        c2.markdown(
+            "<div style='text-align:center;font-size:48px;padding-top:36px;'>" + ("+" if op == "+" else "−") + "</div>",
+            unsafe_allow_html=True,
+        )
+        with c3:
+            show_pizza(f2, BLUE, name2)
+
+        st.markdown("#### 1단계 · 막대로 조각 크기 맞추기")
+        pieces = st.slider(
+            "피자를 모두 몇 조각으로 나눌까요?", 2, f1.denominator * f2.denominator,
+            max(f1.denominator, f2.denominator), key="cut" + str(idx),
+        )
+        if pieces % f1.denominator == 0 and pieces % f2.denominator == 0:
+            show_bar(f1.numerator * pieces // f1.denominator, pieces, RED, name1)
+            show_bar(f2.numerator * pieces // f2.denominator, pieces, BLUE, name2)
+            st.caption("두 막대의 조각 크기가 같아졌어요. 이제 조각 수를 세어 주문서를 써 보세요.")
+        else:
+            show_bar(f1.numerator, f1.denominator, RED, name1)
+            show_bar(f2.numerator, f2.denominator, BLUE, name2)
+            st.caption(str(pieces) + "조각으로는 두 피자를 똑같이 나눌 수 없어요. 다른 수로 바꿔 보세요.")
+
+        st.markdown("#### 2단계 · 주문서에 적기")
+        q1, q2, q3, q4 = st.columns(4)
+        k = str(idx)
+        den = q1.number_input("통분한 분모", min_value=1, max_value=999, step=1, value=None, placeholder="?", key="den" + k)
+        x = q2.number_input("첫 번째 분자", min_value=0, max_value=999, step=1, value=None, placeholder="?", key="x" + k)
+        y = q3.number_input("두 번째 분자", min_value=0, max_value=999, step=1, value=None, placeholder="?", key="y" + k)
+        z = q4.number_input("답의 분자", min_value=0, max_value=999, step=1, value=None, placeholder="?", key="z" + k)
+        st.latex(
+            ftex(f1) + op + ftex(f2) + "=" + tex(box(x), box(den)) + op + tex(box(y), box(den))
+            + "=" + tex(box(z), box(den))
+        )
+
+        b1, b2 = st.columns(2)
+        if b1.button("주문 완성하기", type="primary", key="check" + k):
+            if None in (den, x, y, z):
+                st.warning("빈칸을 모두 채운 뒤 눌러 주세요.")
+            elif same(x, den, f1) and same(y, den, f2) and same(z, den, answer):
+                ss["stars"].add("m" + k)
+                done = True
+            elif not (same(x, den, f1) and same(y, den, f2)):
+                st.error("통분을 다시 살펴볼까요? 두 분수를 분모가 같은 분수로 바르게 바꿨는지 막대로 확인해 보세요.")
+            else:
+                st.error("통분은 잘했어요! 분모는 그대로 두고 분자끼리 다시 계산해 보세요.")
+        with b2.popover("힌트 보기"):
+            st.write(
+                "두 분모 " + str(f1.denominator) + "과(와) " + str(f2.denominator)
+                + "의 최소공배수는 **" + str(lcm) + "**이에요. 피자를 " + str(lcm) + "조각으로 나눠 보세요."
             )
-        st.rerun()
 
-    fb = st.session_state.get("feedback")
-    if fb:
-        (st.success if fb[0] == "success" else st.error)(fb[1])
-        if p["done"]:
-            st.latex(r"\text{가장 간단한 답 : }" + mixed_tex(p["answer"]))
-
-    with st.expander("💡 힌트 · 막대로 통분해 보기"):
-        common = math.lcm(da, db)
-        st.write("두 분모 " + str(da) + "과(와) " + str(db) + "의 최소공배수는 **" + str(common) + "**이에요.")
-        show_bar(na * (common // da), common, BLUE, "앞 분수의 분수 부분")
-        show_bar(nb * (common // db), common, PINK, "뒤 분수의 분수 부분")
-        st.latex(
-            tex(na, da) + "=" + tex(na * (common // da), common) + r",\qquad "
-            + tex(nb, db) + "=" + tex(nb * (common // db), common)
-        )
-        if wa or wb:
-            st.write("대분수는 **자연수는 자연수끼리, 분수는 분수끼리** 계산해요. 분수끼리 뺄 수 없으면 자연수에서 1을 받아내려요.")
-
-    col_a, col_b = st.columns(2)
-    if col_a.button("➡️ 새 문제"):
-        st.session_state["problem"] = new_problem(kind)
-        st.session_state["feedback"] = None
-        st.rerun()
-    col_b.metric("맞힌 문제 / 푼 횟수", str(st.session_state["score"]) + " / " + str(st.session_state["tried"]))
+        if done:
+            simple = ""
+            if den and answer.denominator != int(den):
+                simple = " 약분하면 " + str(answer.numerator) + "/" + str(answer.denominator) + "이에요."
+            st.success("주문 완성! 별 1개를 얻었어요." + simple)
+            label = "다음 미션 →" if idx + 1 < total else "결과 보기 →"
+            if st.button(label, key="next" + k):
+                ss["mission"] = idx + 1
+                st.rerun()
