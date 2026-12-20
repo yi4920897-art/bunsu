@@ -21,18 +21,22 @@ STEPS = [
     ("미션 해결하기", "정리 · 8분"),
 ]
 
-# (이야기, 첫 번째 분수, 두 번째 분수, 연산, 첫 번째 이름, 두 번째 이름)
+# 손님: (이모지, 이름)
+BEAR, RABBIT, CAT, SQUIRREL, PENGUIN = ("🐻", "몽실이"), ("🐰", "콩콩이"), ("🐱", "나비"), ("🐿️", "도토"), ("🐧", "뽀득이")
+
+# (손님과 주문 말풍선 목록, 요리사가 풀 질문, 첫 번째 분수, 두 번째 분수, 연산, 그림 이름 1, 그림 이름 2)
+# 말풍선 안의 {a}, {b} 자리에 두 분수가 들어간다.
 MISSIONS = [
-    ("민지는 피자 한 판의 $\\frac{1}{2}$, 준호는 같은 크기 피자 한 판의 $\\frac{1}{3}$을 주문했어요. "
-     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 2), Fraction(1, 3), "+", "민지", "준호"),
-    ("서연이는 피자 한 판의 $\\frac{1}{4}$, 도윤이는 $\\frac{2}{3}$를 주문했어요. "
-     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 4), Fraction(2, 3), "+", "서연", "도윤"),
-    ("진열대에 피자가 한 판의 $\\frac{3}{4}$만큼 있었어요. 손님이 한 판의 $\\frac{1}{6}$만큼을 사 갔어요. "
-     "남은 피자는 한 판의 얼마일까요?", Fraction(3, 4), Fraction(1, 6), "-", "처음 피자", "팔린 피자"),
-    ("하은이는 피자 한 판의 $\\frac{2}{5}$, 지우는 $\\frac{1}{2}$을 주문했어요. "
-     "두 사람이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(2, 5), Fraction(1, 2), "+", "하은", "지우"),
-    ("치즈 피자가 한 판의 $\\frac{5}{6}$만큼 있었어요. 그중 한 판의 $\\frac{1}{4}$만큼을 배달했어요. "
-     "남은 피자는 한 판의 얼마일까요?", Fraction(5, 6), Fraction(1, 4), "-", "처음 피자", "배달한 피자"),
+    ([(BEAR, "배고파요! 피자 한 판의 {a}만큼 주세요."), (RABBIT, "저는 같은 크기 피자 한 판의 {b}만큼이요!")],
+     "두 손님이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 2), Fraction(1, 3), "+", "몽실이의 피자", "콩콩이의 피자"),
+    ([(CAT, "저는 조금만 먹을래요. 한 판의 {a}만큼 주세요."), (SQUIRREL, "저는 많이 먹을 거예요! 한 판의 {b}만큼이요.")],
+     "두 손님이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(1, 4), Fraction(2, 3), "+", "나비의 피자", "도토의 피자"),
+    ([(PENGUIN, "진열대에 피자가 한 판의 {a}만큼 있네요. 그중 한 판의 {b}만큼만 포장해 주세요.")],
+     "뽀득이가 사 가면 진열대에 남는 피자는 한 판의 얼마일까요?", Fraction(3, 4), Fraction(1, 6), "-", "진열대의 피자", "뽀득이가 사 간 피자"),
+    ([(RABBIT, "또 왔어요! 이번에는 한 판의 {a}만큼 주세요."), (CAT, "저도요. 저는 한 판의 {b}만큼 먹을래요.")],
+     "두 손님이 주문한 피자는 모두 한 판의 얼마일까요?", Fraction(2, 5), Fraction(1, 2), "+", "콩콩이의 피자", "나비의 피자"),
+    ([(BEAR, "치즈 피자가 한 판의 {a}만큼 남았군요. 한 판의 {b}만큼은 제가 먹고 갈게요!")],
+     "몽실이가 먹고 나면 남는 치즈 피자는 한 판의 얼마일까요?", Fraction(5, 6), Fraction(1, 4), "-", "남아 있던 피자", "몽실이가 먹은 피자"),
 ]
 
 # 학습지 문항: (id, 첫 번째 분수, 연산, 두 번째 분수)
@@ -76,6 +80,42 @@ def show_pizza(value: Fraction, color: str, label: str) -> None:
     )
 
 
+def hfrac(value: Fraction) -> str:
+    """말풍선 안에 넣는 세로 분수(HTML)."""
+    return (
+        '<span style="display:inline-flex;flex-direction:column;align-items:center;'
+        'vertical-align:middle;line-height:1.1;font-weight:700;margin:0 3px;">'
+        '<span style="border-bottom:2px solid #1F2A44;padding:0 5px;">' + str(value.numerator) + "</span>"
+        '<span style="padding:0 5px;">' + str(value.denominator) + "</span></span>"
+    )
+
+
+def show_shop(lines) -> None:
+    """피자 가게 장면: 손님들이 계산대 앞에서 말풍선으로 이야기한다. lines = [((이모지, 이름), 말)]"""
+    rows = ""
+    for (emoji, name), speech in lines:
+        rows += (
+            '<div style="display:flex;align-items:flex-end;gap:14px;">'
+            '<div style="text-align:center;min-width:84px;">'
+            '<div style="font-size:64px;line-height:1.1;">' + emoji + "</div>"
+            '<div style="font-weight:700;color:#1F2A44;">' + name + "</div></div>"
+            '<div style="flex:1;background:#FFFFFF;border:3px solid #1F2A44;border-radius:18px 18px 18px 4px;'
+            'padding:14px 18px;font-size:19px;line-height:1.9;color:#1F2A44;margin-bottom:26px;">' + speech + "</div></div>"
+        )
+    st.markdown(
+        '<div style="background:#FFE8CC;border:3px solid #1F2A44;border-radius:18px;overflow:hidden;margin-bottom:14px;">'
+        '<div style="padding:18px 20px 6px 20px;display:flex;flex-direction:column;gap:6px;">' + rows + "</div>"
+        '<div style="height:20px;border-top:3px solid #1F2A44;'
+        'background:repeating-linear-gradient(90deg,#C2410C 0 26px,#FFF3D6 26px 52px);"></div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def order_lines(mission):
+    customers, _, f1, f2 = mission[:4]
+    return [(who, speech.format(a=hfrac(f1), b=hfrac(f2))) for who, speech in customers]
+
+
 def tex(num, den) -> str:
     return r"\dfrac{" + str(num) + "}{" + str(den) + "}"
 
@@ -112,11 +152,12 @@ ss.setdefault("mission", 0)
 ss.setdefault("ws_saved", {})
 ss.setdefault("ws_marks", None)
 ss.setdefault("guess", None)
+ss.setdefault("accepted", set())
 
 # ───────────────────────── 머리말과 단계 이동 ─────────────────────────
 top_l, top_r = st.columns([4, 1])
 top_l.title("🍕 율이네 피자 가게")
-top_l.caption("5학년 수학 · 분수의 덧셈과 뺄셈 — 분모가 다른 분수는 어떻게 더하고 뺄까요?")
+top_l.caption("5학년 수학 · 분수의 덧셈과 뺄셈 — 나는 피자 가게의 꼬마 요리사! 손님의 주문을 해결해요.")
 top_r.metric("모은 별", "⭐ " + str(len(ss["stars"])))
 
 nav = st.columns(4)
@@ -136,20 +177,21 @@ step = ss["step"]
 
 # ───────────────────────── 1단계 · 미션 만나기 ─────────────────────────
 if step == 1:
-    story, f1, f2, _, n1, n2 = MISSIONS[0]
-    st.subheader("오늘의 미션")
-    st.markdown(story)
+    _, question, f1, f2, _, n1, n2 = MISSIONS[0]
+    st.subheader("딸랑딸랑! 첫 손님이 왔어요")
+    show_shop(order_lines(MISSIONS[0]))
+    st.markdown("**오늘의 미션** · " + question)
     c1, c2, c3 = st.columns([2, 1, 2])
     with c1:
-        show_pizza(f1, RED, n1 + "의 피자")
+        show_pizza(f1, RED, n1)
     c2.markdown("<div style='text-align:center;font-size:48px;padding-top:36px;'>+</div>", unsafe_allow_html=True)
     with c3:
-        show_pizza(f2, BLUE, n2 + "의 피자")
+        show_pizza(f2, BLUE, n2)
 
     st.markdown("#### 먼저 예상해 보기")
     options = ["2/5쯤일 것 같아요", "5/6쯤일 것 같아요", "아직 잘 모르겠어요"]
     guess = st.radio(
-        "두 사람이 주문한 피자는 모두 얼마일까요?",
+        "두 손님이 주문한 피자는 모두 얼마일까요?",
         options,
         index=options.index(ss["guess"]) if ss["guess"] in options else None,
     )
@@ -320,15 +362,27 @@ else:
         st.text_area("오늘 알게 된 것을 한 문장으로 써 보세요.", key="reflection")
         if st.button("미션 처음부터 다시 하기"):
             ss["mission"] = 0
+            ss["accepted"] = set()
             st.rerun()
     else:
-        story, f1, f2, op, name1, name2 = MISSIONS[idx]
+        customers, question, f1, f2, op, name1, name2 = MISSIONS[idx]
         answer = f1 + f2 if op == "+" else f1 - f2
         lcm = math.lcm(f1.denominator, f2.denominator)
         done = ("m" + str(idx)) in ss["stars"]
 
         st.progress(idx / total, text="미션 " + str(idx + 1) + " / " + str(total))
-        st.markdown(story)
+        if done:
+            thanks = ["냠냠! 딱 맞게 나왔어요. 고마워요, 요리사님!", "우와, 정말 맛있어요!"]
+            show_shop([(who, thanks[i % 2]) for i, (who, _) in enumerate(customers)])
+        else:
+            show_shop(order_lines(MISSIONS[idx]))
+        if idx not in ss["accepted"]:
+            if st.button("오케이! 주문 받기", type="primary", key="accept" + str(idx)):
+                ss["accepted"].add(idx)
+                st.rerun()
+            st.stop()
+
+        st.markdown("**요리사의 문제** · " + question)
         c1, c2, c3 = st.columns([2, 1, 2])
         with c1:
             show_pizza(f1, RED, name1)
@@ -371,7 +425,7 @@ else:
                 st.warning("빈칸을 모두 채운 뒤 눌러 주세요.")
             elif same(x, den, f1) and same(y, den, f2) and same(z, den, answer):
                 ss["stars"].add("m" + k)
-                done = True
+                st.rerun()
             elif not (same(x, den, f1) and same(y, den, f2)):
                 st.error("통분을 다시 살펴볼까요? 두 분수를 분모가 같은 분수로 바르게 바꿨는지 막대로 확인해 보세요.")
             else:
