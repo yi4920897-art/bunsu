@@ -1,4 +1,4 @@
-"""율이네 피자 가게 · 분수 탐험 — 초등학교 5학년 '분수의 덧셈과 뺄셈' 수업용 Streamlit 앱.
+"""꼬물이네 피자 가게 · 분수 탐험 — 초등학교 5학년 '분수의 덧셈과 뺄셈' 수업용 Streamlit 앱.
 
 4단계로 진행한다: 미션 만나기 → 막대로 탐험하기 → 학습지로 익히기 → 미션 해결하기
 """
@@ -9,7 +9,7 @@ from fractions import Fraction
 
 import streamlit as st
 
-st.set_page_config(page_title="율이네 피자 가게 · 분수 탐험", page_icon="🍕", layout="centered")
+st.set_page_config(page_title="꼬물이네 피자 가게 · 분수 탐험", page_icon="🍕", layout="centered")
 
 RED, BLUE = "#C2410C", "#2F6FEB"
 
@@ -194,7 +194,7 @@ ss.setdefault("guess", None)
 ss.setdefault("accepted", set())
 
 # ───────────────────────── 머리말과 단계 이동 ─────────────────────────
-st.title("🍕 율이네 피자 가게")
+st.title("🍕 꼬물이네 피자 가게")
 st.caption("나는 피자 가게의 꼬마 요리사! 손님의 주문을 해결해요.")
 
 with st.sidebar:
